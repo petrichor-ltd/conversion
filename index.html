@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DC-DC 輸出電壓設定電阻計算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            width: 100%; height: 100%;
+            font-family: 'Inter', sans-serif;
+            background: #141414;
+            color: #e5e7eb;
+            color-scheme: dark;
+            overflow: hidden;
+        }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #1f2937; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        /* ── Layout ── */
+        #app {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* ── Panel base ── */
+        .panel {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+            transition: width 0.28s cubic-bezier(.4,0,.2,1), min-width 0.28s, opacity 0.2s;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        /* ── Left panel ── */
+        #panel-left {
+            width: 380px;
+            min-width: 380px;
+            background: #1c1c1c;
+            border-right: 1px solid #2e2e2e;
+        }
+        #panel-left.collapsed {
+            width: 0 !important;
+            min-width: 0 !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ── Right panel ── */
+        #panel-right {
+            width: 420px;
+            min-width: 420px;
+            background: #181818;
+            border-left: 1px solid #2e2e2e;
+        }
+        #panel-right.collapsed {
+            width: 0 !important;
+            min-width: 0 !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ── Center panel ── */
+        #panel-center {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #141414;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        /* ── Panel inner scroll ── */
+        .panel-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
+
+        /* ── Topbar ── */
+        #topbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-bottom: 1px solid #2e2e2e;
+            background: #1c1c1c;
+            flex-shrink: 0;
+            height: 52px;
+        }
+
+        /* ── Toggle buttons ── */
+        .toggle-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px; height: 32px;
+            border-radius: 8px;
+            border: 1px solid #374151;
+            background: transparent;
+            color: #9ca3af;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+            flex-shrink: 0;
+        }
+        .toggle-btn:hover { background: #2e2e2e; color: #e5e7eb; }
+        .toggle-btn.active { background: #3a3a3a; border-color: #555; color: #e5e7eb; }
+
+        /* ── Form fields ── */
+        .field-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: #9ca3af;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .field-input {
+            width: 100%;
+            padding: 7px 10px;
+            background: #0e0e0e;
+            border: 1px solid #2e2e2e;
+            border-radius: 8px;
+            color: #f3f4f6;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .field-input:focus { border-color: #555; }
+        textarea:focus { border-color: #f59e0b !important; }
+        .field-select {
+            width: 100%;
+            padding: 7px 10px;
+            background: #0e0e0e;
+            border: 1px solid #2e2e2e;
+            border-radius: 8px;
+            color: #f3f4f6;
+            font-size: 13px;
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 30px;
+            cursor: pointer;
+        }
+        .field-select:focus { border-color: #555; }
+
+        .section-card {
+            margin: 12px 14px;
+            background: #0e0e0e;
+            border-radius: 12px;
+            border: 1px solid #2e2e2e;
+            padding: 14px;
+        }
+        .section-title {
+            font-size: 10px;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 12px;
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+        .submit-btn {
+            margin: 4px 14px 14px;
+            width: calc(100% - 28px);
+            padding: 10px;
+            background: #3a3a3a;
+            border: 2px solid #e040fb;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .submit-btn:hover { background: #4a4a4a; border-color: #f06cf8; }
+
+        /* ── Results table ── */
+        #results-container {
+            flex: 1;
+            overflow: auto;
+            border: 1px solid #2e2e2e;
+            border-radius: 10px;
+            background: rgba(14,14,14,0.6);
+        }
+        #results-container table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 480px;
+        }
+        #results-container thead {
+            background: #222222;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        #results-container th {
+            padding: 10px 14px;
+            font-size: 11px;
+            color: #9ca3af;
+            font-weight: 500;
+            border-bottom: 1px solid #2e2e2e;
+            white-space: nowrap;
+            text-align: left;
+        }
+        #results-container tbody tr {
+            border-left: 3px solid transparent;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        #results-container tbody tr:hover { background: rgba(60,60,60,0.4); }
+        #results-container tbody tr.selected { background: rgba(100,100,100,0.2); border-left-color: #888; }
+        #results-container tbody tr + tr { border-top: 1px solid rgba(46,46,46,0.8); }
+        #results-container td { padding: 10px 14px; font-size: 13px; white-space: nowrap; vertical-align: middle; }
+
+        /* ── Schematic ── */
+        #schematic-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            padding: 16px;
+            gap: 20px;
+        }
+        .sch-box {
+            width: 72px; height: 56px;
+            border: 2px solid #3a3a3a;
+            border-radius: 4px;
+            background: #222222;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+        .sch-box.series { border-color: #7c3aed; background: rgba(124,58,237,0.1); }
+        .sch-wire { width: 2px; background: #3a3a3a; }
+        .sch-wire-h { height: 2px; background: #3a3a3a; }
+        .formula-card {
+            background: #0e0e0e;
+            border: 1px solid #2e2e2e;
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            width: 100%;
+            max-width: 280px;
+        }
+
+        /* ── State views ── */
+        .state-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #4b5563;
+            text-align: center;
+            padding: 32px;
+        }
+
+        /* ── Responsive: stack vertically on narrow screens ── */
+        @media (max-width: 900px) {
+            #app { flex-direction: column; }
+            #panel-left, #panel-right {
+                width: 100% !important;
+                min-width: 0 !important;
+                height: auto;
+                border-right: none;
+                border-left: none;
+                border-bottom: 1px solid #374151;
+            }
+            #panel-left.collapsed, #panel-right.collapsed {
+                height: 0 !important;
+                opacity: 0;
+            }
+            #panel-center { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+
+    <!-- ══ LEFT PANEL: Inputs ══ -->
+    <div class="panel" id="panel-left">
+        <div style="padding: 14px 14px 0; flex-shrink:0; display:flex; align-items:center; gap:8px;">
+            <svg xmlns="http://www.w3.org/2000/svg" style="width:18px;height:18px;color:#9ca3af;flex-shrink:0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span style="font-size:14px;font-weight:700;color:#f3f4f6;">參數設定</span>
+        </div>
+
+        <div class="panel-scroll" style="padding-bottom:4px;">
+            <form id="calc-form">
+
+                <!-- Vout -->
+                <div class="section-card" style="border-color: rgba(59,130,246,0.35);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <span class="section-title" style="margin-bottom:0;">目標輸出 (Vout)</span>
+                        <select id="vout-mode" class="field-select" style="width:auto;font-size:11px;padding:4px 24px 4px 8px;">
+                            <option value="percent">百分比 (%)</option>
+                            <option value="abs">MAX / MIN</option>
+                        </select>
+                    </div>
+                    <div id="vout-percent-mode" class="grid-2">
+                        <div>
+                            <label class="field-label">目標電壓 (V)</label>
+                            <input type="number" id="vout-target" class="field-input" step="0.01" min="0" placeholder="5.0">
+                        </div>
+                        <div>
+                            <label class="field-label">容許誤差 (%)</label>
+                            <input type="number" id="vout-tol" class="field-input" step="0.1" min="0" value="5">
+                        </div>
+                    </div>
+                    <div id="vout-abs-mode" class="grid-3" style="display:none;">
+                        <div>
+                            <label class="field-label">MIN (V)</label>
+                            <input type="number" id="vout-abs-min" class="field-input" step="0.001" min="0" placeholder="4.75">
+                        </div>
+                        <div>
+                            <label class="field-label">標稱 (V)</label>
+                            <input type="number" id="vout-abs-nom" class="field-input" step="0.001" min="0" placeholder="5.00">
+                        </div>
+                        <div>
+                            <label class="field-label">MAX (V)</label>
+                            <input type="number" id="vout-abs-max" class="field-input" step="0.001" min="0" placeholder="5.25">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vfb -->
+                <div class="section-card" style="border-color: rgba(34,197,94,0.3);">
+                    <div class="section-title">回授參考 (Vfb)</div>
+                    <div class="grid-3">
+                        <div>
+                            <label class="field-label">MIN (V)</label>
+                            <input type="number" id="vfb-min" class="field-input" step="0.0001" placeholder="0.792">
+                        </div>
+                        <div>
+                            <label class="field-label">標稱 (V)</label>
+                            <input type="number" id="vfb-ref" class="field-input" step="0.0001" placeholder="0.800">
+                        </div>
+                        <div>
+                            <label class="field-label">MAX (V)</label>
+                            <input type="number" id="vfb-max" class="field-input" step="0.0001" placeholder="0.808">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Config -->
+                <div class="section-card" style="border-color: rgba(139,92,246,0.3);">
+                    <div class="section-title">電阻設定</div>
+                    <div class="grid-2" style="margin-bottom:10px;">
+                        <div>
+                            <label class="field-label">R1 (Top) 架構</label>
+                            <select id="r1-topology" class="field-select">
+                                <option value="single">單一電阻</option>
+                                <option value="series">兩電阻串聯</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="field-label">電阻系列</label>
+                            <select id="resistor-series" class="field-select">
+                                <option value="E96_E24">E96 + E24 (1%)</option>
+                                <option value="E24">E24 (1%)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- R1 range -->
+                    <div style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em;">R1 範圍 (kΩ)</div>
+                    <div class="grid-2" style="margin-bottom:10px;">
+                        <div>
+                            <label class="field-label">最小</label>
+                            <input type="number" id="r1-min" class="field-input" step="0.1" min="0.1" value="10">
+                        </div>
+                        <div>
+                            <label class="field-label">最大</label>
+                            <input type="number" id="r1-max" class="field-input" step="1" min="1" value="1000">
+                        </div>
+                    </div>
+                    <!-- R2 range -->
+                    <div style="font-size:11px;color:#60a5fa;font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em;">R2 範圍 (kΩ)</div>
+                    <div class="grid-2">
+                        <div>
+                            <label class="field-label">最小</label>
+                            <input type="number" id="r2-min" class="field-input" step="0.1" min="0.1" value="10">
+                        </div>
+                        <div>
+                            <label class="field-label">最大</label>
+                            <input type="number" id="r2-max" class="field-input" step="1" min="1" value="1000">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn">
+                    開始計算
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px;" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.707l-3-3a1 1 0 00-1.414 1.414L10.586 9H7a1 1 0 100 2h3.586l-1.293 1.293a1 1 0 101.414 1.414l3-3a1 1 0 000-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+
+            </form>
+
+            <!-- ── Schematic (below submit) ── -->
+            <div style="margin:0 14px 14px;border-top:1px solid #2e2e2e;padding-top:14px;">
+                <div style="font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;">電路預覽</div>
+                <div id="schematic-area" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+                        <span style="font-size:13px;font-weight:700;color:#e5e7eb;">Vout</span>
+                        <span id="sch-vout-val" style="display:none;font-size:11px;font-family:'Courier New',monospace;color:#a3e635;background:rgba(101,163,13,0.15);padding:2px 10px;border-radius:6px;white-space:nowrap;"></span>
+                    </div>
+
+                    <div class="sch-wire" style="height:14px;"></div>
+
+                    <div id="schematic-r1-single" class="sch-box">
+                        <span style="font-size:13px;font-weight:700;color:#d1d5db;font-family:'Courier New',monospace;">R1</span>
+                        <span id="sch-r1-val" style="display:none;font-size:10px;color:#d1d5db;font-family:'Courier New',monospace;white-space:nowrap;"></span>
+                    </div>
+
+                    <div id="schematic-r1-series" style="display:none;flex-direction:column;align-items:center;">
+                        <div class="sch-box series">
+                            <span style="font-size:12px;font-weight:700;color:#c4b5fd;font-family:'Courier New',monospace;">R1a</span>
+                            <span id="sch-r1a-val" style="display:none;font-size:10px;color:#c4b5fd;font-family:'Courier New',monospace;white-space:nowrap;"></span>
+                        </div>
+                        <div class="sch-wire" style="height:10px;"></div>
+                        <div class="sch-box series">
+                            <span style="font-size:12px;font-weight:700;color:#c4b5fd;font-family:'Courier New',monospace;">R1b</span>
+                            <span id="sch-r1b-val" style="display:none;font-size:10px;color:#c4b5fd;font-family:'Courier New',monospace;white-space:nowrap;"></span>
+                        </div>
+                    </div>
+
+                    <!-- FB node -->
+                    <div class="sch-wire" style="height:22px;position:relative;display:flex;align-items:center;justify-content:center;">
+                        <div style="position:absolute;right:50%;top:50%;transform:translateY(-50%);display:flex;align-items:center;flex-direction:row-reverse;">
+                            <div class="sch-wire-h" style="width:44px;"></div>
+                            <div style="margin-right:8px;display:flex;align-items:baseline;gap:5px;white-space:nowrap;">
+                                <span style="font-size:12px;font-weight:700;color:#d1d5db;letter-spacing:.05em;">FB</span>
+                                <span id="sch-vfb-val" style="display:none;font-size:10px;color:#4ade80;font-family:'Courier New',monospace;background:rgba(20,83,45,0.3);padding:1px 6px;border-radius:4px;white-space:nowrap;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sch-box">
+                        <span style="font-size:13px;font-weight:700;color:#d1d5db;font-family:'Courier New',monospace;">R2</span>
+                        <span id="sch-r2-val" style="display:none;font-size:10px;color:#d1d5db;font-family:'Courier New',monospace;white-space:nowrap;"></span>
+                    </div>
+
+                    <div class="sch-wire" style="height:14px;"></div>
+
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+                        <div class="sch-wire-h" style="width:28px;"></div>
+                        <div class="sch-wire-h" style="width:18px;"></div>
+                        <div class="sch-wire-h" style="width:9px;"></div>
+                    </div>
+
+                    <div class="formula-card" style="margin-top:4px;max-width:100%;">
+                        <span style="color:#a3e635;font-weight:600;">Vout</span> = Vfb × (1 + R1/R2)
+                        <div id="schematic-formula-note" style="color:#6b7280;margin-top:8px;padding-top:8px;border-top:1px solid #2e2e2e;line-height:1.6;">
+                            * R1 = R_top<br>* R2 = R_bot
+                        </div>
+                    </div>
+
+                </div><!-- /schematic-area -->
+            </div><!-- /schematic wrapper -->
+        </div><!-- /panel-scroll -->
+    </div><!-- /panel-left -->
+
+    <!-- ══ CENTER: Topbar + Results ══ -->
+    <div id="panel-center">
+
+        <!-- Topbar -->
+        <div id="topbar">
+            <button class="toggle-btn active" id="btn-toggle-left" title="收折輸入欄">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7"/>
+                </svg>
+            </button>
+
+            <span style="font-size:14px;font-weight:600;color:#f3f4f6;flex:1;">DC-DC 輸出電壓設定電阻計算器</span>
+
+            <span style="font-size:12px;color:#a3e635;font-weight:600;font-style:italic;margin-right:4px;">by Joe Chiu</span>
+
+            <span id="result-count" style="display:none;font-size:12px;color:#d1d5db;background:rgba(60,60,60,0.6);border:1px solid #3a3a3a;padding:3px 12px;border-radius:20px;"></span>
+
+            <button class="toggle-btn" id="btn-help" title="使用說明" style="margin-left:4px;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path stroke-linecap="round" d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round" stroke-width="3"/>
+                </svg>
+            </button>
+
+            <button class="toggle-btn active" id="btn-toggle-right" title="收折 BOM 電阻庫">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Results area -->
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;padding:14px;gap:10px;">
+
+            <!-- Search bar (hidden until results appear) -->
+            <div id="search-bar" style="display:none;flex-shrink:0;">
+                <div style="position:relative;">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#6b7280;pointer-events:none;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+                    </svg>
+                    <input type="text" id="result-search" placeholder="搜尋電阻值，例如：220, 15K, 100K…" style="width:100%;background:#0e0e0e;border:1px solid #2e2e2e;border-radius:8px;color:#f3f4f6;font-size:13px;padding:7px 34px 7px 32px;outline:none;font-family:'Courier New',monospace;" onfocus="this.style.borderColor='#555'" onblur="this.style.borderColor='#2e2e2e'">
+                    <button id="search-clear-btn" style="display:none;position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#6b7280;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;">✕</button>
+                </div>
+                <div id="search-count" style="margin-top:5px;font-size:11px;color:#6b7280;min-height:14px;"></div>
+            </div>
+
+            <!-- Initial state -->
+            <div id="initial-state" class="state-view">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:56px;height:56px;margin-bottom:16px;color:#374151;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <p style="font-size:15px;color:#6b7280;">輸入參數後點擊「開始計算」</p>
+                <p style="font-size:13px;color:#4b5563;margin-top:8px;">根據最差條件 (Worst Case) 分析並排序</p>
+            </div>
+
+            <!-- No results -->
+            <div id="no-results-state" class="state-view" style="display:none;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:48px;height:48px;margin-bottom:14px;color:#d97706;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <p style="font-size:15px;font-weight:600;color:#d97706;">找不到符合條件的組合</p>
+                <p style="font-size:13px;color:#6b7280;margin-top:8px;">建議放寬目標電壓容許誤差，<br>或改用「兩電阻串聯」架構</p>
+            </div>
+
+            <!-- Table -->
+            <div id="results-container" style="display:none;flex:1;overflow:auto;border:1px solid #2e2e2e;border-radius:10px;background:rgba(14,14,14,0.6);">
+                <table style="width:100%;border-collapse:collapse;min-width:480px;">
+                    <thead>
+                        <tr id="results-thead-row">
+                            <th id="th-r1">R1 (Top)</th>
+                            <th>R2 (Bot)</th>
+                            <th>Vout 標稱</th>
+                            <th>Worst Case (Min ~ Max)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-tbody"></tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ══ RIGHT PANEL: BOM Library ══ -->
+    <!-- Resize handle between center and right panel -->
+    <div id="bom-resize-handle" style="width:5px;background:transparent;cursor:col-resize;flex-shrink:0;position:relative;z-index:10;transition:background 0.15s;" onmouseover="this.style.background='#3a3a3a'" onmouseout="this.style.background='transparent'"></div>
+
+    <div class="panel" id="panel-right">
+        <div style="padding:12px 14px 10px;flex-shrink:0;border-bottom:1px solid #2e2e2e;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:0.08em;">★ BOM 電阻庫</span>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="bom-enable" style="accent-color:#f59e0b;width:14px;height:14px;" checked>
+                    <span style="font-size:11px;color:#9ca3af;">啟用優先匹配</span>
+                </label>
+            </div>
+            <p style="font-size:11px;color:#6b7280;margin-top:5px;line-height:1.5;">填入已有電阻值（kΩ），逗號／換行分隔。全部符合的組合優先顯示。</p>
+        </div>
+
+        <div class="panel-scroll" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;">
+
+            <!-- Textarea: auto-height, min 3 rows -->
+            <textarea id="bom-list" placeholder="例：10, 22, 33, 47.5, 100&#10;或每行一個值" style="width:100%;min-height:64px;background:#0e0e0e;border:1px solid #2e2e2e;border-radius:8px;color:#f3f4f6;font-size:12px;font-family:'Courier New',monospace;padding:10px;resize:none;overflow:hidden;outline:none;line-height:1.8;"></textarea>
+
+            <!-- Import / Clear -->
+            <div style="display:flex;gap:8px;">
+                <label for="bom-file-input" style="display:flex;align-items:center;gap:6px;cursor:pointer;background:#2a2a2a;border:2px solid #00bcd4;border-radius:7px;padding:7px 12px;font-size:12px;color:#d1d5db;flex:1;justify-content:center;transition:background 0.15s,border-color 0.15s;" onmouseover="this.style.background='#333';this.style.borderColor='#26c6da'" onmouseout="this.style.background='#2a2a2a';this.style.borderColor='#00bcd4'">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width:13px;height:13px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    匯入 Excel / CSV / TXT
+                </label>
+                <input type="file" id="bom-file-input" accept=".csv,.xlsx,.xls,.txt" style="display:none;">
+                <button type="button" id="bom-clear-btn" style="background:#2a2a2a;border:1px solid #3a3a3a;border-radius:7px;padding:7px 12px;color:#6b7280;cursor:pointer;font-size:12px;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='#2a2a2a'">清除</button>
+            </div>
+
+            <div id="bom-import-status" style="display:none;font-size:11px;padding:5px 8px;border-radius:6px;"></div>
+
+            <!-- Parsed chip list -->
+            <div id="bom-parsed-chips" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+            <div id="bom-parsed" style="font-size:11px;color:#6b7280;"></div>
+
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const E24 = [1.0,1.1,1.2,1.3,1.5,1.6,1.8,2.0,2.2,2.4,2.7,3.0,3.3,3.6,3.9,4.3,4.7,5.1,5.6,6.2,6.8,7.5,8.2,9.1];
+    const E96 = [1.00,1.02,1.05,1.07,1.10,1.13,1.15,1.18,1.21,1.24,1.27,1.30,1.33,1.37,1.40,1.43,1.47,1.50,1.54,1.58,1.62,1.65,1.69,1.74,1.78,1.82,1.87,1.91,1.96,2.00,2.05,2.10,2.15,2.21,2.26,2.32,2.37,2.43,2.49,2.55,2.61,2.67,2.74,2.80,2.87,2.94,3.01,3.09,3.16,3.24,3.32,3.40,3.48,3.57,3.65,3.74,3.83,3.92,4.02,4.12,4.22,4.32,4.42,4.53,4.64,4.75,4.87,4.99,5.11,5.23,5.36,5.49,5.62,5.76,5.90,6.04,6.19,6.34,6.49,6.65,6.81,6.98,7.15,7.32,7.50,7.68,7.87,8.06,8.25,8.45,8.66,8.87,9.09,9.31,9.53,9.76];
+
+    function formatR(v) {
+        if (v === 0) return '0 Ω';
+        if (v < 1) return (v * 1000).toFixed(3).replace(/\.?0+$/, '') + ' Ω';
+        if (v >= 1000) return (v / 1000).toFixed(3).replace(/\.?0+$/, '') + ' MΩ';
+        return v.toFixed(3).replace(/\.?0+$/, '') + ' kΩ';
+    }
+
+    function genList(bases, minK, maxK) {
+        let r = [];
+        for (let m = 0.1; m <= 10000; m *= 10)
+            for (let b of bases) { let v = parseFloat((b*m).toFixed(4)); if (v>=minK && v<=maxK) r.push(v); }
+        return r;
+    }
+
+    function calculate() {
+        // Parse BOM list (store as integer microohms to avoid float comparison issues)
+        const bomEnabled = document.getElementById('bom-enable').checked;
+        const bomRaw = document.getElementById('bom-list').value;
+        const bomSet = new Set();
+        if (bomEnabled) {
+            bomRaw.split(/[\s,;，；\n]+/).forEach(s => {
+                const v = parseFloat(s.trim());
+                if (!isNaN(v) && v >= 0) bomSet.add(Math.round(v * 1000));
+            });
+        }
+        _activeBomSet = bomSet;
+        const mode = document.getElementById('vout-mode').value;
+        let voutTarget, tMax, tMin;
+        if (mode === 'percent') {
+            voutTarget = parseFloat(document.getElementById('vout-target').value);
+            const tol = parseFloat(document.getElementById('vout-tol').value);
+            tMax = voutTarget * (1 + tol/100);
+            tMin = voutTarget * (1 - tol/100);
+        } else {
+            voutTarget = parseFloat(document.getElementById('vout-abs-nom').value);
+            tMax = parseFloat(document.getElementById('vout-abs-max').value);
+            tMin = parseFloat(document.getElementById('vout-abs-min').value);
+        }
+        if ([voutTarget,tMax,tMin].some(isNaN)) return showError('請完整填寫目標電壓！');
+        if (tMax < tMin) return showError('Vout MAX 不能小於 Vout MIN！');
+
+        const vfbRef = parseFloat(document.getElementById('vfb-ref').value);
+        const vfbMin = parseFloat(document.getElementById('vfb-min').value);
+        const vfbMax = parseFloat(document.getElementById('vfb-max').value);
+        if (vfbMax < vfbMin) return showError('FB MAX 不能小於 FB MIN！');
+
+        const topo = document.getElementById('r1-topology').value;
+        const ser = document.getElementById('resistor-series').value;
+        const r1MinK = parseFloat(document.getElementById('r1-min').value);
+        const r1MaxK = parseFloat(document.getElementById('r1-max').value);
+        const r2MinK = parseFloat(document.getElementById('r2-min').value);
+        const r2MaxK = parseFloat(document.getElementById('r2-max').value);
+        const rTol = 0.01;
+
+        const targetRatio = (voutTarget / vfbRef) - 1;
+        if (targetRatio <= 0) return showError('目標輸出電壓必須大於 FB 標稱電壓！');
+
+        let bases = ser === 'E96_E24'
+            ? Array.from(new Set([...E96,...E24])).sort((a,b)=>a-b)
+            : E24;
+        const resR1 = genList(bases, r1MinK, r1MaxK);   // 單顆 R1 候選（single 模式 / series 合計範圍參考）
+        const resR2 = genList(bases, r2MinK, r2MaxK);
+        // 串聯模式：R1a/R1b 個別不限範圍，使用完整列表搜尋最佳組合
+        const resAll = genList(bases, 0.1, 10000);
+        let valid = [];
+
+        // 串聯模式：預先建立 BOM 電阻值陣列（kΩ），含 0Ω
+        const bomResistors = [];
+        if (topo === 'series' && bomEnabled && bomSet.size > 0) {
+            bomSet.forEach(vMicro => bomResistors.push(vMicro / 1000));
+            bomResistors.sort((a, b) => a - b);
+        }
+
+        for (let R2 of resR2) {
+            const idealR1 = R2 * targetRatio;
+
+            if (topo === 'single') {
+                let R1=0, md=Infinity;
+                for (let r of resR1) { let d=Math.abs(r-idealR1); if(d<md){md=d;R1=r;} }
+                pushIfValid({ isSeries:false, R1, R1a:0, R1b:0, R2 }, idealR1, vfbRef, vfbMin, vfbMax, tMax, tMin, rTol, voutTarget, bomEnabled, bomSet, topo, r1MinK, r1MaxK, r2MinK, r2MaxK, valid);
+            } else {
+                // Collect all candidate {R1a, R1b, R1} pairs for this R2
+                const candidates = [];
+
+                // 1. Two-pointer best pair from full list
+                {
+                    let l=0, r=resAll.length-1, md=Infinity, bestA=0, bestB=0;
+                    while (l<=r) {
+                        let s=resAll[l]+resAll[r], d=Math.abs(s-idealR1);
+                        if(d<md){md=d;bestA=resAll[l];bestB=resAll[r];}
+                        s<idealR1 ? l++ : r--;
+                    }
+                    candidates.push({R1a:bestA, R1b:bestB, R1:bestA+bestB});
+                }
+
+                // 2. Jumper special cases: 0Ω + best single resistor (both orientations)
+                {
+                    let best=resAll[0], md=Infinity;
+                    for (let rv of resAll) { let d=Math.abs(rv-idealR1); if(d<md){md=d;best=rv;} }
+                    candidates.push({R1a:0,   R1b:best, R1:best});
+                    candidates.push({R1a:best, R1b:0,   R1:best});
+                }
+
+                // 3. BOM-aware exhaustive pairs
+                if (bomResistors.length > 0) {
+                    const bomWithZero = [0, ...bomResistors];
+                    let bomBestD = Infinity, bomBest = null;
+                    for (let ai = 0; ai < bomWithZero.length; ai++) {
+                        for (let bi = 0; bi < bomWithZero.length; bi++) {
+                            if (ai === bi && bomWithZero[ai] !== 0) continue;
+                            const ra=bomWithZero[ai], rb=bomWithZero[bi], sum=ra+rb;
+                            if (sum < r1MinK || sum > r1MaxK) continue;
+                            const d=Math.abs(sum-idealR1);
+                            if(d<bomBestD){bomBestD=d;bomBest={R1a:ra,R1b:rb,R1:sum};}
+                        }
+                    }
+                    if (bomBest) candidates.push(bomBest);
+                }
+
+                // Deduplicate by R1a+R1b signature and push each valid candidate
+                const seen = new Set();
+                for (const c of candidates) {
+                    const key = `${c.R1a}|${c.R1b}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    pushIfValid({ isSeries:true, ...c, R2 }, idealR1, vfbRef, vfbMin, vfbMax, tMax, tMin, rTol, voutTarget, bomEnabled, bomSet, topo, r1MinK, r1MaxK, r2MinK, r2MaxK, valid);
+                }
+            }
+        }
+
+        function pushIfValid(c, idealR1, vfbRef, vfbMin, vfbMax, tMax, tMin, rTol, voutTarget, bomEnabled, bomSet, topo, r1MinK, r1MaxK, r2MinK, r2MaxK, valid) {
+            const {R1, R1a, R1b, R2} = c;
+            if (R1 < r1MinK || R1 > r1MaxK) return;
+            if (R2 < r2MinK || R2 > r2MaxK) return;
+            const Vout_max = vfbMax * (1 + R1*(1+rTol) / (R2*(1-rTol)));
+            const Vout_min = vfbMin * (1 + R1*(1-rTol) / (R2*(1+rTol)));
+            const Vout_nom = vfbRef * (1 + R1/R2);
+            if (Vout_max > tMax || Vout_min < tMin) return;
+            let bomScore = 0;
+            if (bomEnabled && bomSet.size > 0) {
+                if (!c.isSeries) {
+                    const a = bomSet.has(Math.round(R1*1000)), b = bomSet.has(Math.round(R2*1000));
+                    bomScore = (a&&b)?2:(a||b)?1:0;
+                } else {
+                    // 0Ω (jumper) is neutral — not counted as in BOM nor out of BOM
+                    const nonZero = [R1a, R1b].filter(v => v !== 0);
+                    const nonZeroInBom = nonZero.filter(v => bomSet.has(Math.round(v*1000)));
+                    const r2InBom = bomSet.has(Math.round(R2*1000));
+                    const allNonZeroInBom = nonZero.length > 0 && nonZeroInBom.length === nonZero.length;
+                    const anyInBom = nonZeroInBom.length > 0 || r2InBom;
+                    bomScore = (allNonZeroInBom && r2InBom) ? 2 : anyInBom ? 1 : 0;
+                }
+            }
+            valid.push({ ...c, VoutNom:Vout_nom, VoutMax:Vout_max, VoutMin:Vout_min, nomError:Math.abs(Vout_nom-voutTarget)/voutTarget*100, bomScore });
+        }
+
+        // Sort: BOM-all first, then BOM-partial, then none; within each group sort by nomError
+        valid.sort((a,b) => {
+            if (b.bomScore !== a.bomScore) return b.bomScore - a.bomScore;
+            return a.nomError - b.nomError;
+        });
+        renderResults(valid, voutTarget);
+    }
+
+    const MONO = "font-family:'Courier New',monospace;font-size:13px;";
+    const MONO_DIM = MONO + "color:#9ca3af;";
+    const MONO_LIT = MONO + "color:#e5e7eb;";
+
+    let _allResults = [];
+    let _targetV = 0;
+    let _renderedCount = 0;
+    let _activeBomSet = new Set();
+    const BATCH = 100;
+
+    function renderResults(results, targetV) {
+        _allResults = results;
+        _targetV = targetV;
+        _renderedCount = 0;
+
+        document.getElementById('initial-state').style.display = 'none';
+        document.getElementById('no-results-state').style.display = 'none';
+        document.getElementById('results-container').style.display = 'none';
+
+        const badge = document.getElementById('result-count');
+        if (!results.length) {
+            document.getElementById('no-results-state').style.display = 'flex';
+            document.getElementById('search-bar').style.display = 'none';
+            badge.style.display = 'none';
+            return;
+        }
+
+        badge.style.display = '';
+        badge.textContent = `找到 ${results.length} 組`;
+        document.getElementById('results-container').style.display = '';
+        document.getElementById('search-bar').style.display = '';
+        // Clear search on new calculation
+        document.getElementById('result-search').value = '';
+        document.getElementById('search-clear-btn').style.display = 'none';
+        document.getElementById('search-count').textContent = '';
+        _searchQuery = '';
+
+        const isSeries = results[0] && results[0].isSeries;
+        document.getElementById('th-r1').textContent = isSeries ? 'R1 (Top) = R1a + R1b' : 'R1 (Top)';
+
+        const tbody = document.getElementById('results-tbody');
+        tbody.innerHTML = '';
+        clearSch();
+
+        appendBatch();
+
+        if (results.length) setTimeout(() => tbody.firstChild && tbody.firstChild.click(), 20);
+    }
+
+    function appendBatch() {
+        const tbody = document.getElementById('results-tbody');
+        const end = Math.min(_renderedCount + BATCH, _allResults.length);
+        const frag = document.createDocumentFragment();
+
+        for (let i = _renderedCount; i < end; i++) {
+            frag.appendChild(makeRow(_allResults[i], i, _targetV));
+        }
+        tbody.appendChild(frag);
+        _renderedCount = end;
+
+        // Update badge to show how many are displayed
+        const badge = document.getElementById('result-count');
+        if (_renderedCount < _allResults.length) {
+            badge.textContent = `找到 ${_allResults.length} 組（顯示 ${_renderedCount}）`;
+        } else {
+            badge.textContent = `找到 ${_allResults.length} 組`;
+        }
+    }
+
+    function rColor(val) {
+        // Returns inline style color string based on BOM membership
+        if (val === 0) return 'color:#6b7280;'; // jumper always gray
+        if (_activeBomSet.size === 0) return 'color:#e5e7eb;';
+        return _activeBomSet.has(Math.round(val * 1000)) ? 'color:#a3e635;' : 'color:#e5e7eb;';
+    }
+
+    function makeRow(r, i, targetV) {
+        const tr = document.createElement('tr');
+        const dMax = '+' + ((r.VoutMax-r.VoutNom)/r.VoutNom*100).toFixed(2) + '%';
+        const dMin = ((r.VoutMin-r.VoutNom)/r.VoutNom*100).toFixed(2) + '%';
+        const isGood = r.nomError < 0.1;
+        const bestMark = i===0 ? '<span style="width:4px;height:36px;background:#888;border-radius:2px;display:inline-block;flex-shrink:0;"></span>' : '';
+
+        // BOM badge
+        const bomBadge = r.bomScore === 2
+            ? '<span style="font-size:11px;font-weight:600;color:#fbbf24;background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);padding:1px 7px;border-radius:4px;flex-shrink:0;">★ BOM</span>'
+            : r.bomScore === 1
+            ? '<span style="font-size:11px;color:#9ca3af;background:rgba(107,114,128,0.15);border:1px solid rgba(107,114,128,0.3);padding:1px 7px;border-radius:4px;flex-shrink:0;">½ BOM</span>'
+            : '';
+
+        // Row highlight for full BOM match
+        if (r.bomScore === 2) tr.style.background = 'rgba(251,191,36,0.04)';
+
+        const r1Cell = r.isSeries
+            ? `<div style="display:flex;align-items:center;gap:8px;">
+                 ${bestMark}
+                 <div style="display:flex;flex-direction:column;gap:3px;">
+                   <div style="display:flex;align-items:center;gap:6px;">
+                     <span style="${MONO}color:#c4b5fd;min-width:32px;">R1a</span>
+                     <span style="${MONO}${rColor(r.R1a)}">${formatR(r.R1a)}</span>
+                     ${r.R1a===0?'<span style="font-size:11px;color:#6b7280;background:#222;padding:1px 6px;border-radius:4px;">jumper</span>':''}
+                   </div>
+                   <div style="display:flex;align-items:center;gap:6px;">
+                     <span style="${MONO}color:#c4b5fd;min-width:32px;">R1b</span>
+                     <span style="${MONO}${rColor(r.R1b)}">${formatR(r.R1b)}</span>
+                     ${r.R1b===0?'<span style="font-size:11px;color:#6b7280;background:#222;padding:1px 6px;border-radius:4px;">jumper</span>':''}
+                   </div>
+                   <div style="display:flex;align-items:center;gap:6px;border-top:1px solid #2e2e2e;padding-top:3px;margin-top:1px;">
+                     <span style="${MONO}color:#6b7280;min-width:32px;">合計</span>
+                     <span style="${MONO}color:#a78bfa;">${formatR(r.R1)}</span>
+                     ${bomBadge}
+                   </div>
+                 </div>
+               </div>`
+            : `<div style="display:flex;align-items:center;gap:8px;">
+                 ${bestMark}
+                 <span style="${MONO}${rColor(r.R1)}">${formatR(r.R1)}</span>
+                 ${bomBadge}
+               </div>`;
+
+        tr.innerHTML = `
+            <td style="vertical-align:middle;">${r1Cell}</td>
+            <td style="${MONO}${rColor(r.R2)}vertical-align:middle;">${formatR(r.R2)}</td>
+            <td style="vertical-align:middle;">
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <span style="${MONO}color:${i===0?'#e5e7eb':'#e5e7eb'};font-weight:${i===0?600:400};">${r.VoutNom.toFixed(3)} V</span>
+                <span style="font-size:12px;font-family:'Courier New',monospace;color:#6b7280;">目標偏差: <span style="color:${isGood?'#4ade80':'#fb923c'};">${r.nomError < 0.001 ? '< 0.001' : (r.VoutNom > targetV ? '+' : '') + ((r.VoutNom-targetV)/targetV*100).toFixed(3)}%</span></span>
+              </div>
+            </td>
+            <td style="vertical-align:middle;">
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <span style="${MONO_DIM}">Min: ${r.VoutMin.toFixed(3)} V &nbsp;<span style="color:#f87171;">(${dMin})</span></span>
+                <span style="${MONO_DIM}">Max: ${r.VoutMax.toFixed(3)} V &nbsp;<span style="color:#f87171;">(${dMax})</span></span>
+              </div>
+            </td>`;
+
+        tr.onclick = () => {
+            document.querySelectorAll('#results-tbody tr').forEach(x=>x.classList.remove('selected'));
+            tr.classList.add('selected');
+            updateSch(r);
+        };
+        return tr;
+    }
+
+    function updateSch(r) {
+        const setText = (id, val) => {
+            const el = document.getElementById(id);
+            el.textContent = val;
+            el.style.display = '';
+        };
+
+        // Sync schematic topology visibility with the result
+        const single = document.getElementById('schematic-r1-single');
+        const series = document.getElementById('schematic-r1-series');
+        if (r.isSeries) {
+            single.style.display = 'none';
+            series.style.display = 'flex';
+            document.getElementById('schematic-formula-note').innerHTML =
+                '<span style="color:#a78bfa;font-weight:600;">* R1 = R1a + R1b</span><br>* R2 = R_bot';
+        } else {
+            single.style.display = '';
+            series.style.display = 'none';
+            document.getElementById('schematic-formula-note').innerHTML =
+                '* R1 = R_top<br>* R2 = R_bot';
+        }
+
+        const vfbRef = parseFloat(document.getElementById('vfb-ref').value);
+        setText('sch-vout-val', r.VoutNom.toFixed(3) + ' V');
+        setText('sch-vfb-val', vfbRef.toFixed(3) + ' V');
+        setText('sch-r2-val', formatR(r.R2));
+
+        if (r.isSeries) {
+            setText('sch-r1a-val', formatR(r.R1a));
+            setText('sch-r1b-val', formatR(r.R1b));
+            document.getElementById('sch-r1-val').style.display = 'none';
+        } else {
+            setText('sch-r1-val', formatR(r.R1));
+            document.getElementById('sch-r1a-val').style.display = 'none';
+            document.getElementById('sch-r1b-val').style.display = 'none';
+        }
+    }
+
+    function clearSch() {
+        ['sch-vout-val','sch-vfb-val','sch-r2-val','sch-r1-val','sch-r1a-val','sch-r1b-val'].forEach(id => {
+            const el=document.getElementById(id); el.style.display='none'; el.textContent='';
+        });
+    }
+
+    function showError(msg) {
+        const d = document.createElement('div');
+        d.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#7f1d1d;border:1px solid #ef4444;color:#fef2f2;padding:10px 20px;border-radius:10px;z-index:9999;font-size:14px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,0.4);';
+        d.textContent = msg;
+        document.body.appendChild(d);
+        setTimeout(() => { d.style.opacity='0'; d.style.transition='opacity .3s'; setTimeout(()=>d.remove(),300); }, 3000);
+    }
+
+    document.getElementById('calc-form').addEventListener('submit', e => { e.preventDefault(); calculate(); });
+
+    // Infinite scroll: load next batch when near bottom
+    document.getElementById('results-container').addEventListener('scroll', function() {
+        if (_renderedCount >= _allResults.length) return;
+        if (this.scrollTop + this.clientHeight >= this.scrollHeight - 200) {
+            appendBatch();
+        }
+    });
+
+    // Toggle panels
+    document.getElementById('btn-toggle-left').addEventListener('click', function() {
+        const p = document.getElementById('panel-left');
+        p.classList.toggle('collapsed');
+        this.classList.toggle('active');
+    });
+    document.getElementById('btn-toggle-right').addEventListener('click', function() {
+        const p = document.getElementById('panel-right');
+        p.classList.toggle('collapsed');
+        this.classList.toggle('active');
+    });
+
+    // R1 topology switch
+    document.getElementById('r1-topology').addEventListener('change', e => {
+        const isSeries = e.target.value === 'series';
+        document.getElementById('schematic-r1-single').style.display = isSeries ? 'none' : '';
+        const serEl = document.getElementById('schematic-r1-series');
+        serEl.style.display = isSeries ? 'flex' : 'none';
+        document.getElementById('schematic-formula-note').innerHTML = isSeries
+            ? '<span style="color:#a78bfa;font-weight:600;">* R1 = R1a + R1b</span><br>* R2 = R_bot'
+            : '* R1 = R_top<br>* R2 = R_bot';
+        clearSch();
+    });
+
+    // Vout mode switch
+    document.getElementById('vout-mode').addEventListener('change', e => {
+        const pct = e.target.value === 'percent';
+        document.getElementById('vout-percent-mode').style.display = pct ? '' : 'none';
+        document.getElementById('vout-abs-mode').style.display = pct ? 'none' : '';
+    });
+
+    // Auto-fill helpers
+    document.getElementById('vout-abs-nom').addEventListener('blur', e => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v)) {
+            const mx=document.getElementById('vout-abs-max'), mn=document.getElementById('vout-abs-min');
+            if (!mx.value) mx.value = (v*1.01).toFixed(3);
+            if (!mn.value) mn.value = (v*0.99).toFixed(3);
+        }
+    });
+    document.getElementById('vfb-ref').addEventListener('blur', e => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v)) {
+            const mx=document.getElementById('vfb-max'), mn=document.getElementById('vfb-min');
+            if (!mx.value) mx.value = (v*1.01).toFixed(4);
+            if (!mn.value) mn.value = (v*0.99).toFixed(4);
+        }
+    });
+
+    window.onload = () => document.getElementById('vout-target').focus();
+
+    // ── BOM: track imported file names ──
+    const _bomSources = [];   // [{name, count}]
+
+    function showBomSourceTags() {
+        const el = document.getElementById('bom-import-status');
+        if (!_bomSources.length) { el.style.display = 'none'; return; }
+        el.style.display = '';
+        el.style.background = 'rgba(0,188,212,0.08)';
+        el.style.color = '#80deea';
+        el.innerHTML = '已匯入：' + _bomSources.map(s =>
+            `<span style="display:inline-block;background:rgba(0,188,212,0.12);border:1px solid rgba(0,188,212,0.3);border-radius:4px;padding:1px 7px;margin:2px 3px;font-size:11px;font-family:'Courier New',monospace;">${s.name} (${s.count})</span>`
+        ).join('');
+    }
+
+    // Auto-resize textarea to fit content
+    function autoResizeBomTextarea() {
+        const ta = document.getElementById('bom-list');
+        ta.style.height = 'auto';
+        ta.style.height = Math.max(64, ta.scrollHeight) + 'px';
+    }
+
+    // ── BOM file import ──
+    document.getElementById('bom-file-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const ext = file.name.split('.').pop().toLowerCase();
+
+        const onImported = (vals, fname) => {
+            if (!vals.length) { showStatus(`${fname}：未找到有效數值`, false); return; }
+            const ta = document.getElementById('bom-list');
+            const cur = ta.value.trim();
+            ta.value = cur ? cur + ', ' + vals.join(', ') : vals.join(', ');
+            _bomSources.push({ name: fname, count: vals.length });
+            showBomSourceTags();
+            autoResizeBomTextarea();
+            updateBomFeedback();
+        };
+
+        if (ext === 'csv' || ext === 'txt') {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                try {
+                    // Safe parse: split on any non-numeric separator, ignore non-numbers
+                    const text = ev.target.result;
+                    const vals = [];
+                    // Split by whitespace, comma, semicolon, tab, pipe, newline
+                    text.split(/[\r\n\t,;|，；\s]+/).forEach(token => {
+                        const s = token.trim().replace(/[^\d.]/g, '');
+                        if (!s) return;
+                        const v = parseFloat(s);
+                        if (!isNaN(v) && v >= 0 && v < 100000) vals.push(v);
+                    });
+                    onImported(vals, file.name);
+                } catch(err) {
+                    showStatus(`讀取失敗：${err.message}`, false);
+                }
+            };
+            reader.onerror = () => showStatus('讀取失敗', false);
+            reader.readAsText(file, 'UTF-8');
+        } else if (ext === 'xlsx' || ext === 'xls') {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                extractXlsxNumbers(new Uint8Array(ev.target.result))
+                    .then(nums => onImported(nums, file.name))
+                    .catch(() => showStatus('xlsx 解析失敗，建議另存為 CSV 再匯入', false));
+            };
+            reader.onerror = () => showStatus('讀取失敗', false);
+            reader.readAsArrayBuffer(file);
+        }
+        this.value = '';
+    });
+
+    function showStatus(msg, ok) {
+        // Only used for errors — success shown in source tags
+        if (ok) return;
+        const el = document.getElementById('bom-import-status');
+        el.style.display = '';
+        el.style.background = 'rgba(120,30,30,0.3)';
+        el.style.color = '#f87171';
+        el.textContent = msg;
+    }
+
+    // Append parsed values from text (CSV/TXT) into bom-list textarea — legacy helper
+    function appendBomValues(text) {
+        const vals = [];
+        text.split(/[\r\n,;\t，；\s]+/).forEach(s => {
+            const clean = s.trim().replace(/[^\d.]/g, '');
+            if (!clean) return;
+            const v = parseFloat(clean);
+            if (!isNaN(v) && v >= 0) vals.push(v);
+        });
+        if (!vals.length) return;
+        const ta = document.getElementById('bom-list');
+        const cur = ta.value.trim();
+        ta.value = cur ? cur + ', ' + vals.join(', ') : vals.join(', ');
+    }
+
+    // Lightweight xlsx number extractor using DecompressionStream (modern browsers)
+    async function extractXlsxNumbers(bytes) {
+        const nums = new Set();
+        const zipEntries = parseZipEntries(bytes);
+        for (const [name, data] of zipEntries) {
+            if (!name.includes('sheet') && !name.includes('shared')) continue;
+            let text = '';
+            try {
+                if (data[0] === 0x78 || data[0] === 0x50) {
+                    const ds = new DecompressionStream('deflate-raw');
+                    const writer = ds.writable.getWriter();
+                    writer.write(data); writer.close();
+                    const chunks = [];
+                    const reader = ds.readable.getReader();
+                    while (true) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); }
+                    text = new TextDecoder().decode(concatUint8(chunks));
+                } else {
+                    text = new TextDecoder().decode(data);
+                }
+            } catch { continue; }
+            const matches = text.matchAll(/<v>([\d.E+\-]+)<\/v>/g);
+            for (const m of matches) {
+                const v = parseFloat(m[1]);
+                if (!isNaN(v) && v >= 0 && v < 100000) nums.add(v);
+            }
+        }
+        return [...nums].sort((a,b)=>a-b);
+    }
+
+    function concatUint8(chunks) {
+        const len = chunks.reduce((s,c)=>s+c.length,0);
+        const out = new Uint8Array(len); let off=0;
+        chunks.forEach(c=>{out.set(c,off);off+=c.length;});
+        return out;
+    }
+
+    function parseZipEntries(bytes) {
+        const entries = new Map();
+        let i = 0;
+        while (i < bytes.length - 4) {
+            if (bytes[i]===0x50 && bytes[i+1]===0x4B && bytes[i+2]===0x03 && bytes[i+3]===0x04) {
+                const compression = bytes[i+8] | (bytes[i+9]<<8);
+                const compSize = bytes[i+18] | (bytes[i+19]<<8) | (bytes[i+20]<<16) | (bytes[i+21]<<24);
+                const nameLen = bytes[i+26] | (bytes[i+27]<<8);
+                const extraLen = bytes[i+28] | (bytes[i+29]<<8);
+                const name = new TextDecoder().decode(bytes.slice(i+30, i+30+nameLen));
+                const dataStart = i+30+nameLen+extraLen;
+                entries.set(name, bytes.slice(dataStart, dataStart+compSize));
+                i = dataStart + compSize;
+            } else { i++; }
+        }
+        return entries;
+    }
+
+    // BOM clear button
+    document.getElementById('bom-clear-btn').addEventListener('click', () => {
+        document.getElementById('bom-list').value = '';
+        _bomSources.length = 0;
+        document.getElementById('bom-import-status').style.display = 'none';
+        autoResizeBomTextarea();
+        updateBomFeedback();
+    });
+
+    // ── BOM textarea: auto-resize + sync chips on every input ──
+    document.getElementById('bom-list').addEventListener('input', () => {
+        autoResizeBomTextarea();
+        updateBomFeedback();
+    });
+    document.getElementById('bom-enable').addEventListener('change', updateBomFeedback);
+
+    // ── BOM panel drag-resize ──
+    (function() {
+        const handle = document.getElementById('bom-resize-handle');
+        if (!handle) return;
+        const panel = document.getElementById('panel-right');
+        let startX, startW;
+        handle.addEventListener('mousedown', e => {
+            startX = e.clientX;
+            startW = panel.offsetWidth;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+            const onMove = ev => {
+                const delta = startX - ev.clientX; // dragging left = wider
+                const newW = Math.max(280, Math.min(700, startW + delta));
+                panel.style.width = newW + 'px';
+                panel.style.minWidth = newW + 'px';
+            };
+            const onUp = () => {
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+    })();
+
+    // ── Result search ──
+    let _searchQuery = '';
+
+    document.getElementById('result-search').addEventListener('input', function() {
+        _searchQuery = this.value.trim().toLowerCase();
+        document.getElementById('search-clear-btn').style.display = _searchQuery ? '' : 'none';
+        applySearch();
+    });
+
+    document.getElementById('search-clear-btn').addEventListener('click', () => {
+        document.getElementById('result-search').value = '';
+        _searchQuery = '';
+        document.getElementById('search-clear-btn').style.display = 'none';
+        applySearch();
+    });
+
+    function applySearch() {
+        if (!_allResults.length) return;
+        const tbody = document.getElementById('results-tbody');
+        const countEl = document.getElementById('search-count');
+
+        if (!_searchQuery) {
+            // Reset: re-render from scratch
+            _renderedCount = 0;
+            tbody.innerHTML = '';
+            appendBatch();
+            countEl.textContent = '';
+            return;
+        }
+
+        // Parse query: strip units, support "k"/"K" suffix
+        const qNorm = _searchQuery.replace(/\s/g,'').replace(/kΩ|kohm|k$/i,'').replace(/Ω|ohm$/i, 'u');
+        const qVal = parseFloat(qNorm);
+        const isOhm = /ohm$|Ω$|u$/i.test(qNorm); // was stripped as 'u' marker
+
+        // Filter all results whose R values contain the query string
+        const filtered = _allResults.filter(r => {
+            const vals = r.isSeries
+                ? [formatR(r.R1a), formatR(r.R1b), formatR(r.R1), formatR(r.R2)]
+                : [formatR(r.R1), formatR(r.R2)];
+            return vals.some(v => v.toLowerCase().includes(_searchQuery));
+        });
+
+        // Re-render filtered results
+        tbody.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        filtered.forEach((r, i) => frag.appendChild(makeRow(r, i, _targetV)));
+        tbody.appendChild(frag);
+        _renderedCount = _allResults.length; // disable infinite scroll during search
+
+        const badge = document.getElementById('result-count');
+        countEl.textContent = filtered.length
+            ? `搜尋到 ${filtered.length} 組符合「${_searchQuery}」的結果`
+            : `找不到包含「${_searchQuery}」的結果`;
+        countEl.style.color = filtered.length ? '#9ca3af' : '#f87171';
+
+        if (filtered.length) setTimeout(() => tbody.firstChild && tbody.firstChild.click(), 10);
+    }
+
+    // BOM live parse feedback
+    function updateBomFeedback() {
+        const raw = document.getElementById('bom-list').value;
+        const enabled = document.getElementById('bom-enable').checked;
+        const chipsEl = document.getElementById('bom-parsed-chips');
+        const el = document.getElementById('bom-parsed');
+        if (!enabled || !raw.trim()) {
+            chipsEl.innerHTML = '';
+            el.textContent = '';
+            return;
+        }
+        const vals = [];
+        raw.split(/[\s,;，；\n]+/).forEach(s => {
+            const v = parseFloat(s.trim());
+            if (!isNaN(v) && v >= 0) vals.push(v);
+        });
+        if (!vals.length) { chipsEl.innerHTML = ''; el.textContent = '尚未輸入有效數值'; return; }
+
+        // Render chips
+        chipsEl.innerHTML = vals.map(v => {
+            const label = formatR(v);
+            return `<span style="display:inline-block;font-family:'Courier New',monospace;font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(163,230,53,0.1);border:1px solid rgba(163,230,53,0.3);color:#a3e635;">${label}</span>`;
+        }).join('');
+        el.textContent = `共 ${vals.length} 個電阻值`;
+    }
+    // ── Help modal (global so inline onclick can call them) ──
+    window.openHelp = function() {
+        document.getElementById('help-modal').style.display = 'flex';
+        document.getElementById('btn-help').classList.add('active');
+    };
+    window.closeHelp = function() {
+        document.getElementById('help-modal').style.display = 'none';
+        document.getElementById('btn-help').classList.remove('active');
+    };
+    document.getElementById('btn-help').onclick = () => {
+        document.getElementById('help-modal').style.display === 'flex' ? closeHelp() : openHelp();
+    };
+
+    document.getElementById('bom-list').addEventListener('input', updateBomFeedback);
+    document.getElementById('bom-enable').addEventListener('change', updateBomFeedback);
+</script>
+<!-- ══ Help Modal ══ -->
+<div id="help-modal" onclick="if(event.target===this)closeHelp()" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+    <div style="background:#1c1c1c;border:1px solid #2e2e2e;border-radius:16px;width:min(680px,94vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+
+        <!-- Modal header -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #2e2e2e;flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:20px;height:20px;color:#9ca3af;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round" stroke-width="3"/>
+                </svg>
+                <span style="font-size:16px;font-weight:700;color:#f3f4f6;">使用說明</span>
+                <span style="font-size:11px;color:#4b5563;font-style:italic;">DC-DC FB 分壓電阻計算器 · by Joe Chiu</span>
+            </div>
+            <button id="help-close" onclick="closeHelp()" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='#2e2e2e'" onmouseout="this.style.background='none'">✕</button>
+        </div>
+
+        <!-- Modal body -->
+        <div style="overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:20px;font-size:13px;line-height:1.7;color:#d1d5db;">
+
+            <!-- 原理說明 -->
+            <section>
+                <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;">⚡ 工作原理</div>
+                <p>DC-DC 轉換器透過回授腳位（FB）感測輸出電壓，並與內部參考電壓（Vfb）比較來穩壓。輸出電壓由上下分壓電阻決定：</p>
+                <div style="background:#0e0e0e;border:1px solid #2e2e2e;border-radius:8px;padding:12px 16px;margin:10px 0;font-family:'Courier New',monospace;font-size:13px;color:#e5e7eb;text-align:center;">
+                    Vout = Vfb × ( 1 + R1 / R2 )
+                </div>
+                <p>本工具針對所有符合條件的標準電阻組合做<strong style="color:#e5e7eb;">最差情況（Worst Case）分析</strong>，同時考慮電阻 1% 誤差與 Vfb 的 MIN/MAX 範圍，確保實際輸出電壓在規格內。</p>
+            </section>
+
+            <div style="height:1px;background:#2e2e2e;"></div>
+
+            <!-- 參數說明 -->
+            <section>
+                <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;">📋 參數說明</div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;">
+                        <span style="color:#a78bfa;font-weight:600;font-family:'Courier New',monospace;">目標輸出 (Vout)</span>
+                        <span>設定目標輸出電壓與容許誤差（%模式），或直接輸入 MIN / 標稱 / MAX（絕對值模式）。切換下拉選單可選擇模式。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;">
+                        <span style="color:#4ade80;font-weight:600;font-family:'Courier New',monospace;">回授參考 (Vfb)</span>
+                        <span>IC 資料手冊上的 FB 腳參考電壓，需填入 MIN / 標稱 / MAX 三個值。輸入標稱值後移開，會自動帶入 ±1% 的 MIN/MAX。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;">
+                        <span style="color:#c4b5fd;font-weight:600;font-family:'Courier New',monospace;">R1 架構</span>
+                        <span><strong style="color:#e5e7eb;">單一電阻</strong>：標準一顆電阻。<br><strong style="color:#e5e7eb;">兩電阻串聯</strong>：用兩顆電阻串聯，可達到更接近目標的阻值。允許其中一顆為 0Ω（短路跳線）。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;">
+                        <span style="color:#60a5fa;font-weight:600;font-family:'Courier New',monospace;">電阻範圍</span>
+                        <span>R1 和 R2 可分別設定搜尋範圍（kΩ）。串聯模式下，R1a 和 R1b 個別不受限，但合計值必須在 R1 設定範圍內。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;">
+                        <span style="color:#fbbf24;font-weight:600;font-family:'Courier New',monospace;">BOM 電阻庫</span>
+                        <span>填入已有電阻值（kΩ）。計算後，所有電阻皆在 BOM 內的組合會優先排列並標記 <strong style="color:#fbbf24;">★ BOM</strong>，部分符合則標記 <strong style="color:#9ca3af;">½ BOM</strong>。</span>
+                    </div>
+                </div>
+            </section>
+
+            <div style="height:1px;background:#2e2e2e;"></div>
+
+            <!-- 結果說明 -->
+            <section>
+                <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;">📊 結果欄位說明</div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:start;">
+                        <span style="font-family:'Courier New',monospace;color:#e5e7eb;">R1 / R1a+R1b</span>
+                        <span>上分壓電阻值。串聯模式顯示 R1a、R1b 個別值及合計。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:start;">
+                        <span style="font-family:'Courier New',monospace;color:#e5e7eb;">R2</span>
+                        <span>下分壓電阻值（接地端）。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:start;">
+                        <span style="font-family:'Courier New',monospace;color:#e5e7eb;">Vout 標稱</span>
+                        <span>以標稱 Vfb × 標準電阻值計算出的理想輸出電壓（不含任何誤差）。下方顯示與目標電壓的偏差百分比。</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:start;">
+                        <span style="font-family:'Courier New',monospace;color:#e5e7eb;">Worst Case</span>
+                        <span>考慮電阻 ±1% 與 Vfb MIN/MAX 後，實際輸出可能的最低與最高電壓。括號內為相對於標稱 Vout 的偏差。</span>
+                    </div>
+                </div>
+            </section>
+
+            <div style="height:1px;background:#2e2e2e;"></div>
+
+            <!-- 操作技巧 -->
+            <section>
+                <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;">💡 操作技巧</div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>點擊結果列，右側 BOM 面板下方的電路圖會同步顯示對應電阻值與 FB / Vout 電壓。</span></div>
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>結果中<span style="color:#a3e635;font-weight:600;">綠色</span>的電阻值表示該電阻在 BOM 庫中，白色則不在 BOM 中。</span></div>
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>使用搜尋欄可篩選含特定電阻值的結果，例如輸入 <code style="background:#0e0e0e;padding:1px 5px;border-radius:3px;font-family:'Courier New',monospace;">220</code> 或 <code style="background:#0e0e0e;padding:1px 5px;border-radius:3px;font-family:'Courier New',monospace;">15k</code>。</span></div>
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>右側 BOM 電阻庫支援手動輸入，或匯入 CSV / Excel 檔案（數值單位為 kΩ）。</span></div>
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>左側輸入欄與右側 BOM 欄可分別點擊頂部按鈕收折，讓結果列表有更多空間。</span></div>
+                    <div style="display:flex;gap:8px;align-items:start;"><span style="color:#f59e0b;flex-shrink:0;">▸</span><span>找不到結果時，可嘗試放寬 Vout 誤差容許值，或改用「兩電阻串聯」模式增加組合數量。</span></div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Modal footer -->
+        <div style="padding:14px 22px;border-top:1px solid #2e2e2e;display:flex;justify-content:flex-end;flex-shrink:0;">
+            <button onclick="closeHelp()" style="background:#3a3a3a;border:none;border-radius:8px;color:#e5e7eb;font-size:13px;font-weight:600;padding:8px 20px;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='#4a4a4a'" onmouseout="this.style.background='#3a3a3a'">關閉</button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
